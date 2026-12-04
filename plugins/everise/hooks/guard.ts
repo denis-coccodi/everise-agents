@@ -153,14 +153,37 @@ if (merge) {
   }
 }
 
-// Branch protection and rulesets are the user's: never changed to get something merged (feature-branch skill).
-const api = command.match(/\bgh\s+api\b[^;&|\n]*/)?.[0];
-if (
-  api &&
-  /\/(?:protection|rulesets)\b/.test(api) &&
-  /(?:-X|--method)\s*['"]?(?:PUT|PATCH|POST|DELETE)\b|\s(?:-f|-F|--field|--raw-field|--input)\s/i.test(api)
-) {
-  block("branch protection and rulesets are the user's; if something blocks a merge, tell the user.");
+// Branch protection and rulesets are the user's: never changed to get something merged (feature-branch skill). The
+// one write allowed is protecting a branch that has none yet (setting up a new repository): it only adds rules, so
+// it can't help a merge through. Changing or removing existing protection, and rulesets, stay blocked.
+const PROTECTION_PUT = /(?:^|\s)['"]?\/?repos\/([^/\s'"]+)\/([^/\s'"]+)\/branches\/([^\s'"]+)\/protection['"]?(?=\s|$)/;
+const unprotected = (owner: string, repo: string, branch: string) => {
+  try {
+    const out = execFileSync('gh', ['api', `repos/${owner}/${repo}/branches/${branch}`, '--jq', '.protected'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return out.trim() === 'false';
+  } catch {
+    return false;
+  }
+};
+for (const [api] of command.matchAll(/\bgh\s+api\b[^;&|\n]*/g)) {
+  if (
+    !/\/(?:protection|rulesets)\b/.test(api) ||
+    !/(?:-X|--method)\s*['"]?(?:PUT|PATCH|POST|DELETE)\b|\s(?:-f|-F|--field|--raw-field|--input)\s/i.test(api)
+  ) {
+    continue;
+  }
+  const target = api.match(PROTECTION_PUT);
+  const isPut = /(?:-X|--method)\s*['"]?PUT\b/i.test(api);
+  if (isPut && target?.[1] && target[2] && target[3] && unprotected(target[1], target[2], target[3])) {
+    continue;
+  }
+  block(
+    "branch protection and rulesets are the user's: only a branch with no protection yet may be protected " +
+      '(gh api -X PUT repos/<owner>/<repo>/branches/<branch>/protection); to change existing rules, tell the user.',
+  );
 }
 
 // Prettier on the files changed only, never a folder or a glob: a folder run rewrites untouched files' line endings.

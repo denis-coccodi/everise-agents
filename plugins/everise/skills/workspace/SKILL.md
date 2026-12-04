@@ -69,7 +69,8 @@ The plugin's guard hook runs before every shell command, in both repositories.
 - a branch not named `feature/`, `bugfix/` or `hotfix/<description>`, and a production tag not named
   `prod-YYYY-MM-DD-HHMM`;
 - `gh pr merge` before the PR's `test` check passed;
-- writes to branch protection or rulesets;
+- writes to branch protection or rulesets, except protecting a branch that has none yet (a new repository's
+  `main`: `gh api -X PUT repos/<owner>/<repo>/branches/<branch>/protection`), which only adds rules;
 - `prettier --write` on a folder or a glob.
 
 **It asks the user first** before a deploy by hand (Wrangler, the npm deploy scripts, the production workflow) and
