@@ -41,6 +41,11 @@ const cases = {
     'git tag -a prod-2026-11-19 -m x',
     'gh pr merge 1 --repo denis-coccodi/no-such-repository --squash',
     'gh api -X PUT repos/o/r/branches/main/protection',
+    // Protection that exists already, a part of it, removing it, or one write hidden after another command.
+    'gh api -X PUT repos/denis-coccodi/ffxiv-emote-intent/branches/main/protection --input p.json',
+    'gh api -X PUT repos/octocat/Hello-World/branches/master/protection/required_status_checks -f strict=true',
+    'gh api -X DELETE repos/octocat/Hello-World/branches/master/protection',
+    'gh api repos/o/r && gh api -X DELETE repos/denis-coccodi/ffxiv-emote-intent/branches/main/protection',
     'gh api repos/o/r/rulesets -f name=x',
     'npx prettier --write libs',
     'npx prettier --write .',
@@ -67,6 +72,8 @@ const cases = {
     'git branch --show-current',
     'git tag prod-2026-11-19-1430',
     'gh api repos/o/r/branches/main/protection',
+    // Protecting a branch that has none yet (a new repository's main).
+    'gh api -X PUT repos/octocat/Hello-World/branches/master/protection --input p.json',
     'npx prettier --write src/a.ts docs/index.md',
     'npx prettier --check libs',
     'curl -s https://apis.everise.dev/api/tags',
