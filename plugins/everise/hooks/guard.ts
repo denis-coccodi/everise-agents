@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { newPagesReminder } from './new-pages.ts';
 
 // What Claude Code sends a PreToolUse hook: the tool's input, and the session's directory.
 interface HookInput {
@@ -223,6 +224,12 @@ const deploys =
   /\bwrangler(?:\.cmd)?\s+(?:[^;&|\n]*\s)?deploy\b/.test(command) ||
   /\bnpm\s+run\s+deploy\b/.test(command) ||
   /\bgh\s+workflow\s+run\s+['"]?deploy-production\b/.test(command);
+// A production deploy of the frontend that brings new pages stops once, so each is made crawlable from the Worker
+// first; '# crawlable-checked' at the end of the command says it was.
+if (/\bgh\s+workflow\s+run\s+['"]?deploy-production\b/.test(command) && !/#\s*crawlable-checked\b/.test(command)) {
+  const reminder = newPagesReminder(command, cwd);
+  if (reminder) block(reminder);
+}
 const asked = writes ? 'this writes to production (smoke-test skill).' : deploys ? 'this deploys (deploy skill).' : null;
 if (asked) {
   process.stdout.write(

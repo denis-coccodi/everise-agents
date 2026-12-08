@@ -1,6 +1,6 @@
 // The guard hook's decisions on sample commands: run with `node --test`.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,4 +105,60 @@ test('blocks switching branches in a checkout with uncommitted changes', () => {
     encoding: 'utf8',
   });
   assert.equal(r.status, 2);
+});
+
+// An everise-frontend checkout deployed to production at a prod-* tag, then given a new route and the planner's
+// flag switched on in production; `fresh` has none since its tag.
+const author = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+function frontend(fresh = false) {
+  const dir = join(mkdtempSync(join(tmpdir(), 'everise-guard-')), 'everise-frontend');
+  mkdirSync(join(dir, 'apps/everise/src/app'), { recursive: true });
+  mkdirSync(join(dir, 'apps/everise/src/environments'), { recursive: true });
+  mkdirSync(join(dir, 'libs/home/feature-home/src'), { recursive: true });
+  const write = (path: string, text: string) => writeFileSync(join(dir, path), text);
+  const commit = (message: string) => {
+    execFileSync('git', ['-C', dir, 'add', '-A'], { env: author });
+    execFileSync('git', ['-C', dir, 'commit', '-q', '-m', message], { env: author });
+  };
+  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  write('apps/everise/src/app/app.routes.ts', "export const R = [{ path: 'roulette' }, { path: '**' }];\n");
+  write('apps/everise/src/environments/environment.prod.ts', 'export const e = { features: { planner: false } };\n');
+  commit('feat: start');
+  execFileSync('git', ['-C', dir, 'tag', 'prod-2026-01-01-0000']);
+  if (!fresh) {
+    write('libs/home/feature-home/src/home.routes.ts', "export const A = [{ path: '', title: 'About' }];\n");
+    write('apps/everise/src/app/app.routes.ts', "export const R = [{ path: 'roulette' }, { path: 'about' }, { path: '**' }];\n");
+    write('apps/everise/src/environments/environment.prod.ts', 'export const e = { features: { planner: true } };\n');
+    commit('feat: about');
+  }
+  return dir;
+}
+
+function deploy(command: string, cwd: string) {
+  return spawnSync('node', [GUARD], { input: JSON.stringify({ tool_input: { command }, cwd }), encoding: 'utf8' });
+}
+
+test('stops a production deploy of the frontend that brings new pages, naming them', () => {
+  const r = deploy('gh workflow run deploy-production.yaml --ref main', frontend());
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /since prod-2026-01-01-0000/);
+  assert.match(r.stderr, /route 'about' in apps\/everise\/src\/app\/app\.routes\.ts/);
+  assert.match(r.stderr, /route '' in libs\/home\/feature-home\/src\/home\.routes\.ts/);
+  assert.match(r.stderr, /the planner feature switched on/);
+  assert.doesNotMatch(r.stderr, /'roulette'|'\*\*'/);
+});
+
+test('asks as for any deploy once the new pages are checked, or when there are none', () => {
+  const checked = deploy('gh workflow run deploy-production.yaml --ref main # crawlable-checked', frontend());
+  assert.equal(checked.status, 0);
+  assert.match(checked.stdout, /"ask"/);
+  const none = deploy('gh workflow run deploy-production.yaml --ref main', frontend(true));
+  assert.equal(none.status, 0);
+  assert.match(none.stdout, /"ask"/);
+});
+
+test("leaves the backend's production deploy to the usual ask", () => {
+  const r = deploy('gh workflow run deploy-production.yaml -R denis-coccodi/everise-backend --ref main', frontend());
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /"ask"/);
 });
