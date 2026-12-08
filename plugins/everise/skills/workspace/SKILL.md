@@ -10,9 +10,12 @@ Everise is two repositories, side by side in one folder:
 - **`everise-backend`:** the API, an Express app in a Cloudflare Worker with its data in a Durable Object.
 - **`everise-frontend`:** the Angular site, served by a Worker that forwards `/api` to the backend.
 
-Each has its own `CLAUDE.md`, skills and agents, and its own rules for branches, tests and docs (the `feature-branch`,
-`trunk-based`, `deploy` and `docs-site` skills of the repository you're in). This plugin holds only what both share:
-this skill, the orchestrator agent, and the guard and session-start hooks.
+Each has its own `CLAUDE.md` and skills, and its own rules for branches, tests and docs (the `feature-branch`,
+`trunk-based`, `deploy` and `docs-site` skills of the repository you're in). This plugin holds what both share: this
+skill, the agents (`everise:orchestrator`, `everise:backend-dev`, `everise:frontend-dev`, `everise:docs-writer`,
+`everise:reviewer`, `everise:ci-doctor`, `everise:planner-bench`), and the guard and session-start hooks. The agents
+read the rules of the repository they work in from its files (`<repo>/.claude/skills/<name>/SKILL.md`), since both
+repositories have skills of the same names.
 
 ## Nobody shares a checkout
 

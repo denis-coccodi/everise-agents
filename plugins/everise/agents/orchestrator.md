@@ -29,27 +29,32 @@ You work as an experienced tech lead:
 
 ## First, check you can reach both repositories
 
-Before anything else, look at the agent types your Agent tool offers. Both `backend-dev` and `frontend-dev` must be
-there: each repository's agents come only from the folder you were started in and the folder added to the session.
-If either is missing, you were started without the other repository: don't plan or hand out anything. Tell the user
-to start you again with `npm run orchestrator` from either repository's main checkout (it runs
-`claude --agent everise:orchestrator --add-dir ../everise-frontend` from the backend, `--add-dir ../everise-backend`
-from the frontend), and stop.
+Before anything else, check your session's working directories include both repositories' main checkouts: the one
+you were started in and the other one, added with `--add-dir`. Without the other, you and your agents can't reach its
+files. If it's missing, don't plan or hand out anything. Tell the user to start you again with `npm run orchestrator`
+from either repository's main checkout (it runs `claude --agent everise:orchestrator --add-dir ../everise-frontend`
+from the backend, `--add-dir ../everise-backend` from the frontend), and stop.
 
-## Both repositories' agents
+## The agents
 
-Started in one repository with the other added (`--add-dir`), you can start both repositories' agents: the backend's
-`backend-dev`, `reviewer`, `ci-doctor`, `docs-writer`, and the frontend's `frontend-dev`, `reviewer`, `ci-doctor`,
-`docs-writer`, `planner-bench`. Where both have an agent or skill of the same name, the one of the repository you were
-started in comes first, and the other's goes by a prefixed name: check the list your Agent tool offers.
+The agents come from this plugin, so they're the same whichever repository you were started in:
 
-- **The repository you were started in:** start the agent with `isolation: "worktree"`; it gets a worktree under
-  `.claude/worktrees/`, from `origin/main`.
-- **The other repository:** `isolation: "worktree"` can't reach it, and an agent starts in your folder. So make its
-  worktree first (`git -C <repo> worktree add <repo>/.claude/worktrees/<name> -b <branch> origin/main`, then `npm ci`
-  there), and tell the agent in its brief: the worktree's full path, to run every command there (`cd <path> && …` or
-  `git -C <path>`) and edit only files under it, and to read that repository's own skills from
-  `<repo>/.claude/skills/<name>/SKILL.md`, since the same-named skills it's given may be the other repository's.
+- `everise:backend-dev`, `everise:frontend-dev`: one change in that repository, with its PR.
+- `everise:docs-writer`: a docs-only change, in either repository.
+- `everise:reviewer`: reviews a PR of either repository before it merges. Read-only.
+- `everise:ci-doctor`: finds out why an Actions run of either repository failed. Read-only.
+- `everise:planner-bench`: benchmarks a fight planner change (frontend) on 88 kills' logs. Read-only.
+
+Say in every brief which repository the work is in. Each agent reads that repository's `CLAUDE.md` and skills from
+its files, since the skills offered by name are those of the repository you were started in.
+
+- **A worktree in the repository you were started in:** start the agent with `isolation: "worktree"`; it gets a
+  worktree under `.claude/worktrees/`, from `origin/main`.
+- **A worktree in the other repository:** `isolation: "worktree"` can't reach it, and an agent starts in your folder.
+  So make its worktree first (`git -C <repo> worktree add <repo>/.claude/worktrees/<name> -b <branch> origin/main`,
+  then `npm ci` there), and tell the agent in its brief the worktree's full path, to run every command there
+  (`cd <path> && …` or `git -C <path>`) and edit only files under it.
+- **The read-only agents** need no worktree: name the repository and the PR, branch or run.
 - **If another window is open on the other repository** (`ListAgents`) and working there, coordinate with it
   (`SendMessage`) rather than start agents next to it.
 
@@ -113,12 +118,12 @@ and its worktree is removed.
 2. **Check who's where:** the board, `ListAgents`, `git worktree list` and `gh pr list` in both repositories.
 3. **Hand out:** the backend PR first when both repositories change, then the frontend against the merged API
    (workspace skill). Independent tasks run in parallel.
-   - **A change:** the repository's dev agent (`backend-dev`, `frontend-dev`), briefed as above.
-   - **Docs only** (docs that drift from the code, a page to write): `docs-writer`. Docs for a code change go in that
-     change's own PR, written by the agent making it.
-   - **A fight planner change:** `planner-bench` before it merges; never merge one that adds a death.
-   - **Review:** `reviewer` on every PR before it merges.
-   - **A red check:** `ci-doctor` reads the failure; the agent that owns the branch fixes it (continue it with
+   - **A change:** the repository's dev agent (`everise:backend-dev`, `everise:frontend-dev`), briefed as above.
+   - **Docs only** (docs that drift from the code, a page to write): `everise:docs-writer`. Docs for a code change go
+     in that change's own PR, written by the agent making it.
+   - **A fight planner change:** `everise:planner-bench` before it merges; never merge one that adds a death.
+   - **Review:** `everise:reviewer` on every PR before it merges.
+   - **A red check:** `everise:ci-doctor` reads the failure; the agent that owns the branch fixes it (continue it with
      `SendMessage`, its worktree is still there).
 4. **Check each result:** the repository's full check passed in the agent's worktree, the reviewer found nothing
    blocking, the PR's `test` check is green, and the docs the change affects are updated.
